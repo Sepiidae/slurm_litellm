@@ -1,83 +1,6 @@
 model_list:
 - litellm_params:
-    api_base: http://nodegpu105:15129
-    api_key: dummy-key
-    ctx_size: 25600
-    drop_params: true
-    extra_body:
-      options:
-        num_ctx: 32000
-    max_parallel_requests: 20
-    model: ollama_chat/aratan/Ornith-1.5-35B-A3B-Uncensored-GGUF:Q4_K_M
-    num_ctx: 256000
-    tool_choice: none
-  model_name: aratan/Ornith-1.5-35B-A3B-Uncensored-GGUF:Q4_K_M
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama_chat/tinyllama
-    tool_choice: none
-  model_name: tinyllama
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama/nomic-embed-text
-    tool_choice: none
-  model_name: nomic-embed-text
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama_chat/bge-m3
-    tool_choice: none
-  model_name: bge-m3
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama/embeddinggemma
-    tool_choice: none
-  model_name: embeddinggemma
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama/mxbai-embed-large
-    tool_choice: none
-  model_name: mxbai-embed-large
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama/nomic-embed-text:latest
-    tool_choice: none
-  model_name: nomic-embed-text:latest
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama_chat/gpt-oss:20b
-    tool_choice: none
-  model_name: gpt-oss:20b
-- litellm_params:
-    api_base: http://nodegpu102:15184
-    api_key: dummy-key
-    drop_params: true
-    max_parallel_requests: 5
-    model: ollama_chat/gemma4
-    tool_choice: none
-  model_name: gemma4
-- litellm_params:
-    api_base: http://dgxb200:15206
+    api_base: http://dgxb200:19984
     api_key: dummy-key
     drop_params: true
     extra_body: &id001
@@ -88,7 +11,7 @@ model_list:
     tool_choice: none
   model_name: ornith-1.5:397b
 - litellm_params:
-    api_base: http://dgxb200:15204
+    api_base: http://dgxb200:19547
     api_key: dummy-key
     drop_params: true
     extra_body: *id001
@@ -97,7 +20,7 @@ model_list:
     tool_choice: none
   model_name: ornith-1.5:397b
 - litellm_params:
-    api_base: http://dgxb200:15205
+    api_base: http://dgxb200:17548
     api_key: dummy-key
     drop_params: true
     extra_body: *id001
@@ -106,7 +29,7 @@ model_list:
     tool_choice: none
   model_name: ornith-1.5:397b
 - litellm_params:
-    api_base: http://nodegpu107:15207
+    api_base: http://nodegpu110:20803
     api_key: dummy-key
     ctx_size: 25600
     drop_params: true
@@ -118,3 +41,33 @@ model_list:
     num_ctx: 256000
     tool_choice: none
   model_name: tinyrick/gemma-4-31B-it-uncensored-heretic-vision-llmfan46:Q4_K_M
+- litellm_params:
+    api_base: http://nodegpu109:11618/v1
+    api_key: dummy-key
+    drop_params: true
+    max_parallel_requests: 5
+    model: openai/flux.1-dev
+    tool_choice: none
+  model_info:
+    mode: image_generation
+  model_name: flux.1-dev
+- litellm_params:
+    api_base: http://nodegpu109:11618/v1
+    api_key: dummy-key
+    drop_params: true
+    max_parallel_requests: 5
+    model: openai/Z-Image-Turbo
+    tool_choice: none
+  model_info:
+    mode: image_generation
+  model_name: Z-Image-Turbo
+- litellm_params:
+    api_base: http://nodegpu109:11618/v1
+    api_key: dummy-key
+    drop_params: true
+    max_parallel_requests: 5
+    model: openai/versatillama-llama-3.2-3b-instruct-abliterated
+    tool_choice: none
+  model_info:
+    mode: image_generation
+  model_name: versatillama-llama-3.2-3b-instruct-abliterated

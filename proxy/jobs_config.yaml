@@ -76,18 +76,18 @@ jobs:
           options:
             num_ctx: 32000  # Adjust token length as needed
 
-#  - job_name: "localai"
-#    num_jobs: 1
-#    partition: "compute"
-#    sbatch_file: "sbatch-localai.sh"
-#    memory: 96000 
-#    gres: gpu:v100:1
-#    mode: "image_generation"  # <--- Injects model_info: { mode: "image_generation" }
-#    exclusive: false
-#    drop_params: true  # <--- Enable per job specification
-#    no_pull: true
-#    backend: "localai"
-#    models:
-#      - flux.1-dev
-#      - Z-Image-Turbo
-#      - versatillama-llama-3.2-3b-instruct-abliterated
+  - job_name: "localai"
+    num_jobs: 1
+    partition: "shortq7"
+    sbatch_file: "sbatch-localai.sh"
+    memory: 96000 
+    gres: gpu:v100:1
+    mode: "image_generation"  # <--- Injects model_info: { mode: "image_generation" }
+    exclusive: false
+    drop_params: true  # <--- Enable per job specification
+    no_pull: true
+    backend: "localai"
+    models:
+      - flux.1-dev
+      - Z-Image-Turbo
+      - versatillama-llama-3.2-3b-instruct-abliterated
