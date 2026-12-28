@@ -29,6 +29,66 @@ PENDING_PULLS_LOCK = threading.Lock()
 SUBMITTED_JOBS = {}
 SUBMITTED_JOBS_LOCK = threading.Lock()
 
+# Hard-coded, always-on OpenAI-compatible endpoints that are NOT managed by Slurm.
+# Each endpoint's model list is discovered from its /models route and merged into
+# the routing table on every orchestration cycle, so they survive the dynamic
+# rewrite of dynamic_litellm_config.yaml.
+STATIC_ENDPOINTS = [
+    {
+        # Kokoro TTS (OpenAI-compatible /v1/audio/speech)
+        "name": "kokoro",
+        "api_base": "https://tts-kokoro.hpc.fau.edu/v1",
+        "api_key": "dummy-key",
+        "model_info": {"mode": "audio_speech"},
+    },
+]
+STATIC_REFRESH_SEC = 60
+
+# {api_base: {"fetched_at": float, "models": [model_id, ...]}}
+_STATIC_MODEL_CACHE = {}
+
+
+def _fetch_endpoint_models(endpoint):
+    """Returns the model ids an endpoint advertises, cached; keeps last good list on failure."""
+    api_base = endpoint["api_base"].rstrip("/")
+    cached = _STATIC_MODEL_CACHE.get(api_base)
+    if cached and time.time() - cached["fetched_at"] < STATIC_REFRESH_SEC:
+        return cached["models"]
+    try:
+        req = urllib.request.Request(
+            f"{api_base}/models",
+            headers={"Authorization": f"Bearer {endpoint.get('api_key', 'dummy-key')}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        models = sorted({m["id"] for m in data.get("data", []) if m.get("id")})
+        if cached is None or cached["models"] != models:
+            logger.info(f"🌐 Static endpoint '{endpoint['name']}' offers: {models}")
+        _STATIC_MODEL_CACHE[api_base] = {"fetched_at": time.time(), "models": models}
+        return models
+    except Exception as e:
+        logger.warning(f"⚠️ Could not list models for static endpoint '{endpoint['name']}' ({api_base}): {e}")
+        return cached["models"] if cached else []
+
+
+def get_static_models():
+    """Builds LiteLLM model entries for every model offered by the hard-coded endpoints."""
+    entries = []
+    for endpoint in STATIC_ENDPOINTS:
+        for model_id in _fetch_endpoint_models(endpoint):
+            entry = {
+                "model_name": model_id,
+                "litellm_params": {
+                    "model": f"openai/{model_id}",
+                    "api_base": endpoint["api_base"],
+                    "api_key": endpoint.get("api_key", "dummy-key"),
+                },
+            }
+            if endpoint.get("model_info"):
+                entry["model_info"] = dict(endpoint["model_info"])
+            entries.append(entry)
+    return entries
+
 IMAGE_KEYWORDS = ("sdxl", "stable-diffusion", "flux", "dall-e", "midjourney", "imagen", "cascade", "diffusers", "sd3")
 
 
@@ -481,7 +541,7 @@ def main():
 
     if not os.path.exists(config_filename):
         with open(config_filename, "w") as f:
-            yaml.dump({"model_list": []}, f)
+            yaml.dump({"model_list": get_static_models()}, f)
 
     logger.info("--- Phase 1: Launching LiteLLM Gateway (Background) ---")
     proxy_thread = threading.Thread(
@@ -498,7 +558,7 @@ def main():
     while True:
         try:
             config = load_config(args.config)
-            active_models = []
+            active_models = get_static_models()
 
             # Single squeue query per loop cycle
             all_slurm_jobs = get_user_slurm_jobs()
