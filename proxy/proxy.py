@@ -12,6 +12,8 @@ import urllib.request
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from token_passthrough import PASSTHROUGH_ENDPOINTS, PLACEHOLDER_KEY
+
 # --- Logging Configuration ---
 logging.basicConfig(
     level=logging.INFO,
@@ -87,7 +89,31 @@ def get_static_models():
             if endpoint.get("model_info"):
                 entry["model_info"] = dict(endpoint["model_info"])
             entries.append(entry)
-    return entries
+    return entries + get_passthrough_models()
+
+
+def get_passthrough_models():
+    """Wildcard routes for endpoints that use the caller's own token (see token_passthrough.py).
+
+    Their model lists can't be discovered without a token, so "<prefix>/<model>" is
+    forwarded as "<model>". The placeholder key is always replaced by the caller's
+    token in the pre-call hook, or the request is rejected.
+    """
+    return [
+        {
+            "model_name": f"{ep['prefix']}/*",
+            "litellm_params": {
+                "model": "openai/*",
+                "api_base": ep["api_base"],
+                "api_key": PLACEHOLDER_KEY,
+            },
+        }
+        for ep in PASSTHROUGH_ENDPOINTS
+    ]
+
+
+# Settings LiteLLM reads once at boot; kept in every rewrite of the dynamic config.
+LITELLM_SETTINGS = {"callbacks": ["token_passthrough.proxy_handler_instance"]}
 
 IMAGE_KEYWORDS = ("sdxl", "stable-diffusion", "flux", "dall-e", "midjourney", "imagen", "cascade", "diffusers", "sd3")
 
@@ -539,9 +565,9 @@ def main():
     if args.no_pull:
         logger.info("🚫 Global --no-pull flag active: Skipping model pulls across all jobs.")
 
-    if not os.path.exists(config_filename):
-        with open(config_filename, "w") as f:
-            yaml.dump({"model_list": get_static_models()}, f)
+    # Always rewrite at boot so LiteLLM loads the current litellm_settings (callbacks).
+    with open(config_filename, "w") as f:
+        yaml.dump({"model_list": get_static_models(), "litellm_settings": LITELLM_SETTINGS}, f)
 
     logger.info("--- Phase 1: Launching LiteLLM Gateway (Background) ---")
     proxy_thread = threading.Thread(
@@ -596,7 +622,7 @@ def main():
                         job_spec = futures[future]
                         logger.error(f"Error checking cluster '{job_spec.get('job_name')}': {e}")
 
-            proxy_config = {"model_list": active_models}
+            proxy_config = {"model_list": active_models, "litellm_settings": LITELLM_SETTINGS}
 
             current_on_disk = None
             if os.path.exists(config_filename):
