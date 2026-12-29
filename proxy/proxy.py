@@ -12,7 +12,9 @@ import urllib.request
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from token_passthrough import PASSTHROUGH_ENDPOINTS, PLACEHOLDER_KEY
+from token_passthrough import (
+    OWUI_IMAGE_MODELS, OWUI_IMAGE_PROVIDER, PASSTHROUGH_ENDPOINTS, PLACEHOLDER_KEY,
+)
 
 # --- Logging Configuration ---
 logging.basicConfig(
@@ -98,22 +100,44 @@ def get_passthrough_models():
     Their model lists can't be discovered without a token, so "<prefix>/<model>" is
     forwarded as "<model>". The placeholder key is always replaced by the caller's
     token in the pre-call hook, or the request is rejected.
+
+    The wildcard uses custom_openai (OpenAI-compatible, but with no built-in model
+    catalog): with openai/*, LiteLLM's /v1/models fills the wildcard with its own
+    list of OpenAI model names, none of which exist upstream.
     """
-    return [
+    endpoints = {ep["name"]: ep for ep in PASSTHROUGH_ENDPOINTS}
+    entries = [
         {
             "model_name": f"{ep['prefix']}/*",
             "litellm_params": {
-                "model": "openai/*",
+                "model": "custom_openai/*",
                 "api_base": ep["api_base"],
                 "api_key": PLACEHOLDER_KEY,
             },
         }
         for ep in PASSTHROUGH_ENDPOINTS
     ]
+    for img in OWUI_IMAGE_MODELS:
+        ep = endpoints[img["endpoint"]]
+        entries.append({
+            "model_name": f"{ep['prefix']}/{img['name']}",
+            "litellm_params": {
+                "model": f"{OWUI_IMAGE_PROVIDER}/{img['name']}",
+                "api_base": ep["api_base"],
+                "api_key": PLACEHOLDER_KEY,
+            },
+            "model_info": {"mode": "image_generation"},
+        })
+    return entries
 
 
 # Settings LiteLLM reads once at boot; kept in every rewrite of the dynamic config.
-LITELLM_SETTINGS = {"callbacks": ["token_passthrough.proxy_handler_instance"]}
+LITELLM_SETTINGS = {
+    "callbacks": ["token_passthrough.proxy_handler_instance"],
+    "custom_provider_map": [
+        {"provider": OWUI_IMAGE_PROVIDER, "custom_handler": "token_passthrough.image_handler_instance"},
+    ],
+}
 
 IMAGE_KEYWORDS = ("sdxl", "stable-diffusion", "flux", "dall-e", "midjourney", "imagen", "cascade", "diffusers", "sd3")
 
