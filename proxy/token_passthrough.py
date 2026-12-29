@@ -12,8 +12,13 @@ dynamic_litellm_config.yaml; proxy.py imports PASSTHROUGH_ENDPOINTS to build the
 matching wildcard routes.
 """
 
+import base64
+
+import httpx
 from fastapi import HTTPException
 from litellm.integrations.custom_logger import CustomLogger
+from litellm.llms.custom_llm import CustomLLM, CustomLLMError
+from litellm.types.utils import ImageObject, ImageResponse
 
 # Clients call these as "<prefix>/<upstream model id>", e.g. "fau-chat/gpt-oss-120b".
 PASSTHROUGH_ENDPOINTS = [
@@ -23,6 +28,14 @@ PASSTHROUGH_ENDPOINTS = [
         "api_base": "https://chat.hpc.fau.edu/api/v1",
     },
 ]
+
+# Image models served by Open WebUI's own /images/generations route, which ignores
+# the model name (it uses its configured default) and returns file links instead of
+# the OpenAI response shape. FauChatImages adapts it. Exposed as "<prefix>/<name>".
+OWUI_IMAGE_MODELS = [
+    {"name": "flux1-dev", "endpoint": "fau-chat"},
+]
+OWUI_IMAGE_PROVIDER = "owui_image"
 
 # Never sent upstream: the hook always replaces it or rejects the request.
 PLACEHOLDER_KEY = "token-passthrough-required"
@@ -66,3 +79,39 @@ class TokenPassthrough(CustomLogger):
 
 
 proxy_handler_instance = TokenPassthrough()
+
+
+class FauChatImages(CustomLLM):
+    """OpenAI-style image generation on top of Open WebUI's /images/generations."""
+
+    async def aimage_generation(self, model, prompt, model_response, api_key, api_base,
+                                optional_params, logging_obj, timeout=None, client=None):
+        if not api_key or api_key == PLACEHOLDER_KEY:
+            raise CustomLLMError(status_code=401, message="Caller token required")
+        base = api_base.rstrip("/")
+        origin = str(httpx.URL(base).copy_with(path="", query=None))
+        headers = {"Authorization": f"Bearer {api_key}"}
+        body = {"prompt": prompt}
+        for key in ("size", "n"):
+            if optional_params.get(key) is not None:
+                body[key] = optional_params[key]
+
+        async with httpx.AsyncClient(timeout=timeout or 300) as http:
+            resp = await http.post(f"{base}/images/generations", json=body, headers=headers)
+            if resp.status_code != 200:
+                raise CustomLLMError(status_code=resp.status_code, message=resp.text[:500])
+            images = []
+            for item in resp.json():
+                url = item["url"]
+                if url.startswith("/"):
+                    url = origin + url
+                img = await http.get(url, headers=headers)
+                if img.status_code != 200:
+                    raise CustomLLMError(status_code=img.status_code, message=img.text[:500])
+                images.append(ImageObject(b64_json=base64.b64encode(img.content).decode()))
+
+        model_response.data = images
+        return model_response
+
+
+image_handler_instance = FauChatImages()
